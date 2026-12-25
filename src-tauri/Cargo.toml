@@ -1,0 +1,21 @@
+[package]
+name = "muctex"
+version = "0.1.0"
+description = "App desktop soạn LaTeX miễn phí, mã nguồn mở"
+license = "MIT"
+edition = "2024"
+
+[lib]
+name = "muctex_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+flate2 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+trash = "5"

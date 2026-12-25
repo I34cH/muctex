@@ -1,0 +1,54 @@
+% Mẫu đề kiểm tra của MucTeX. Giấy phép MIT.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{mucde}[2026/12/25 MucTeX exam template]
+\RequirePackage{xcolor,tabularx}
+
+% Đổi màu chủ đạo của đề tại đây.
+\definecolor{mucde}{HTML}{6B0F14}
+\definecolor{mucdenen}{HTML}{EFEFEF}
+
+\newcommand\donvi[1]{\def\mucde@donvi{#1}}
+\newcommand\truong[1]{\def\mucde@truong{#1}}
+\newcommand\kythi[1]{\def\mucde@kythi{#1}}
+\newcommand\mon[1]{\def\mucde@mon{#1}}
+\newcommand\thoigian[1]{\def\mucde@thoigian{#1}}
+\newcommand\made[1]{\def\mucde@made{#1}}
+\donvi{}\truong{}\kythi{}\mon{}\thoigian{}\made{}
+
+\newcommand\mucde@khung[4]{%
+  \colorbox{#1}{\begin{minipage}[c][1.7cm][c]{#2}\centering\color{#3}#4\end{minipage}}}
+
+\newcommand\dautrang{%
+  \noindent
+  \mucde@khung{mucde}{.36\linewidth}{white}{\mucde@donvi\\\textbf{\mucde@truong}}%
+  \hfill
+  \mucde@khung{mucdenen}{.58\linewidth}{black}{%
+    \textcolor{mucde}{\textbf{\mucde@kythi}}\\
+    \textbf{Môn: \mucde@mon}\\
+    \textit{Thời gian làm bài: \mucde@thoigian}}%
+  \par\medskip\noindent
+  Họ và tên thí sinh:~\dotfill~Số báo danh:~\makebox[3cm]{\dotfill}\quad
+  \colorbox{mucde}{\color{white}\textbf{Mã đề \mucde@made}}\par\medskip}
+
+\newcounter{mucdecau}
+% \phan{tên phần}{hướng dẫn}: đánh số câu lại từ 1
+\newcommand\phan[2]{%
+  \setcounter{mucdecau}{0}\par\medskip\noindent
+  \textcolor{mucde}{\textbf{#1}} #2\par}
+\newcommand\cau{%
+  \par\smallskip\noindent\refstepcounter{mucdecau}%
+  \textcolor{mucde}{\textbf{Câu \themucdecau.}}\ \ignorespaces}
+
+\newcommand\mucde@o[2]{%
+  \makebox[.25\linewidth][l]{%
+    \colorbox{mucde}{\color{white}\footnotesize\textbf{#1}}\ #2}}
+\newcommand\phuongan[4]{%
+  \par\smallskip\noindent
+  \mucde@o{A}{#1}\mucde@o{B}{#2}\mucde@o{C}{#3}\mucde@o{D}{#4}\par}
+
+% Mỗi dòng: a) & mệnh đề & \otrong & \otrong \\
+\newcommand\otrong{$\bigcirc$}
+\newenvironment{dungsai}
+  {\par\smallskip\noindent\renewcommand\arraystretch{1.3}\tabularx{\linewidth}{@{}l X c c@{}}
+   \hline & \textbf{Mệnh đề} & \textbf{Đúng} & \textbf{Sai}\\ \hline}
+  {\hline\endtabularx\par}

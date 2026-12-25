@@ -1,0 +1,117 @@
+<script lang="ts">
+  import { setDiagnostics } from '@codemirror/lint'
+  import { EditorView } from '@codemirror/view'
+  import { untrack } from 'svelte'
+  import { format, visual, type Format } from '../codemirror'
+  import { arrowTabs } from '../dom'
+  import { app, closeTab, editor, forward, setVisual, type Tab } from '../state.svelte'
+  import { visualMode } from '../visual-mode'
+  import Icon, { type IconName } from './Icon.svelte'
+
+  const TOOLS: [Format, IconName, string][] = [
+    ['bold', 'bold', 'Đậm (Ctrl+B)'], ['italic', 'italic', 'Nghiêng (Ctrl+I)'], ['heading', 'heading', 'Đề mục'],
+    ['math', 'math', 'Công thức trong dòng'], ['display', 'display', 'Công thức riêng dòng'], ['fraction', 'fraction', 'Phân số'],
+    ['itemize', 'itemize', 'Danh sách chấm'], ['enumerate', 'enumerate', 'Danh sách số'], ['table', 'table', 'Bảng'],
+    ['figure', 'figure', 'Hình'],
+  ]
+
+  let host: HTMLDivElement
+  let shown: Tab | null = null
+
+  $effect(() => {
+    editor.view = new EditorView({ parent: host })
+    return () => {
+      editor.view?.destroy()
+      editor.view = null
+      shown = null
+    }
+  })
+
+  $effect(() => {
+    const tab = app.active
+    const jump = app.jump
+    const view = editor.view!
+    untrack(() => {
+      if (tab !== shown) {
+        if (shown) shown.scroll = view.scrollSnapshot()
+        shown = tab
+        if (tab) {
+          view.setState(tab.state)
+          if (tab.scroll) view.dispatch({ effects: tab.scroll })
+        }
+      }
+      if (tab && jump?.tab === tab) {
+        app.jump = null
+        const pos = view.state.doc.line(Math.min(Math.max(jump.line, 1), view.state.doc.lines)).from
+        view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) })
+        view.focus()
+      }
+    })
+  })
+
+  $effect(() => {
+    const tab = app.active
+    if (!tab) return
+    const wanted = app.visual && /\.tex$/i.test(tab.path) ? visualMode : []
+    untrack(() => {
+      const view = editor.view!
+      if (visual.get(view.state) !== wanted) view.dispatch({ effects: visual.reconfigure(wanted) })
+    })
+  })
+
+  $effect(() => {
+    const tab = app.active
+    const all = app.result?.diagnostics ?? []
+    if (!tab) return
+    const path = tab.path
+    untrack(() => {
+      const view = editor.view!
+      const doc = view.state.doc
+      const list = all
+        .filter((d) => d.line && d.file?.replace(/^\.\//, '') === path)
+        .map((d) => {
+          const line = doc.line(Math.min(Math.max(d.line!, 1), doc.lines))
+          return { from: line.from, to: line.to, severity: d.level, message: d.message }
+        })
+      view.dispatch(setDiagnostics(view.state, list))
+    })
+  })
+</script>
+
+<div class="tabs" role="tablist" tabindex="-1" aria-label="File đang mở" onkeydown={arrowTabs}>
+  {#each app.tabs as tab (tab)}
+    <div class={['tab', app.active === tab && 'active']} role="presentation">
+      <button role="tab" aria-selected={app.active === tab} tabindex={app.active === tab ? 0 : -1} title={tab.path}
+        onclick={() => (app.active = tab)} onauxclick={(e) => e.button === 1 && closeTab(tab)}>
+        {tab.path.split('/').pop()}{#if tab.dirty}<span role="img" aria-label="chưa lưu"> •</span>{/if}
+      </button>
+      <button class="icon" aria-label="Đóng {tab.path}" title="Đóng {tab.path}" onclick={() => closeTab(tab)}><Icon name="close" /></button>
+    </div>
+  {/each}
+</div>
+
+<div class="tools" role="toolbar" aria-label="Chèn nhanh">
+  {#each TOOLS as [kind, icon, label] (kind)}
+    <button class="icon" aria-label={label} title={label} disabled={!app.active} onclick={() => format(editor.view!, kind)}><Icon name={icon} /></button>
+  {/each}
+  <button class="icon" aria-label="Nhảy tới PDF (Ctrl+Alt+J)" title="Nhảy tới PDF (Ctrl+Alt+J)" disabled={!app.active || !app.pdf} onclick={forward}><Icon name="target" /></button>
+  <div class="mode" role="group" aria-label="Chế độ soạn thảo">
+    <button aria-pressed={!app.visual} title="Xem mã nguồn" onclick={() => setVisual(false)}>Code</button>
+    <button aria-pressed={app.visual} title="Xem trực quan (chỉ với file .tex)" onclick={() => setVisual(true)}>Visual</button>
+  </div>
+</div>
+
+{#if !app.active}<p class="muted empty">Chọn một file ở cột trái để soạn thảo.</p>{/if}
+<div class="cm" bind:this={host} hidden={!app.active}></div>
+
+<style>
+  .tabs { display: flex; overflow-x: auto; min-height: 38px; flex: none; border-bottom: 1px solid var(--border); }
+  .tab { display: flex; align-items: center; border-right: 1px solid var(--border); border-top: 2px solid transparent; white-space: nowrap; }
+  .tab.active { border-top-color: var(--accent); background: var(--surface); }
+  .tools { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+  .mode { display: flex; margin-left: auto; padding: 2px; border-radius: 8px; background: var(--hover); }
+  .mode button { padding: 2px 10px; }
+  .mode [aria-pressed='true'] { background: var(--surface); font-weight: 600; }
+  .cm { flex: 1; min-height: 0; overflow: hidden; }
+  .empty { flex: 1; padding: 16px; margin: 0; }
+</style>
