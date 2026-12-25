@@ -4,7 +4,8 @@ import { ask, open, save } from '@tauri-apps/plugin-dialog'
 import * as api from './api'
 import type { CompileResult, Engine, Node, PdfPos, Project, Template, TexInfo } from './api'
 import { createState } from './codemirror'
-import { BINARY, isUnder, rebase } from './latex'
+import { BINARY, changed, IMAGE, isUnder, rebase } from './latex'
+import { preview } from './preview'
 
 export class Tab {
   path = $state('')
@@ -65,6 +66,7 @@ export const app = $state({
   jump: null as { tab: Tab; line: number } | null,
   highlight: null as PdfPos | null,
   newDialog: false,
+  image: null as { path: string; url: string; info: string } | null,
   prompt: null as { title: string; value: string; done: (v: string | null) => void } | null,
 })
 
@@ -134,6 +136,10 @@ async function saveTabs(tabs: Tab[]) {
 export const saveAll = () => queue(() => saveTabs(app.tabs))
 
 export async function openFile(path: string, line?: number | null) {
+  if (IMAGE.test(path)) {
+    app.image = (await attempt(async () => preview(path, await api.readImage(path)))) ?? null
+    return
+  }
   if (BINARY.test(path)) {
     app.error = `Không mở được file nhị phân trong trình soạn thảo: ${path}`
     return
@@ -174,6 +180,43 @@ export async function refreshTree() {
   const g = generation
   const tree = await attempt(api.listTree)
   if (tree && g === generation) app.tree = tree
+}
+
+/** Quay lại app: nạp file mới và phần sửa từ app khác. Tab đang gõ dở thì giữ bản đang gõ. */
+export async function syncDisk() {
+  if (!app.project || app.busy) return
+  await refreshTree()
+  await queue(async () => {
+    for (const tab of app.tabs) {
+      if (tab.dirty) continue
+      const text = await api.readFile(tab.path).catch(() => null)
+      if (text === null || text.includes('\0') || tab.dirty || tab.closed) continue
+      const old = tab.state.doc.toString()
+      const next = text.replace(/\r\n?/g, '\n')
+      if (next === old) continue
+      const spec = { changes: changed(old, next) }
+      tab.eol = text.includes('\r\n') ? '\r\n' : '\n'
+      if (editor.view?.state === tab.state) editor.view.dispatch(spec)
+      else tab.state = tab.state.update(spec).state
+      // Nội dung vừa lấy từ đĩa nên không cần ghi lại
+      clearTimeout(tab.timer)
+      tab.dirty = false
+      scheduleCompile()
+    }
+  })
+}
+
+export async function importFiles(dir: string) {
+  const files = await attempt(() => open({ multiple: true, title: `Thêm file vào ${dir || 'thư mục gốc'}` }))
+  if (!files) return
+  const g = generation
+  const errors: string[] = []
+  await queue(async () => {
+    if (g !== generation) return
+    for (const file of files) await api.importFile(file, dir).catch((e) => errors.push(String(e)))
+  })
+  if (errors.length) app.error = errors.join('. ')
+  await refreshTree()
 }
 
 export const askName = (title: string, value = '') =>

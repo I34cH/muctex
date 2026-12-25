@@ -3,6 +3,7 @@
   import { ask } from '@tauri-apps/plugin-dialog'
   import { onMount } from 'svelte'
   import Editor from './lib/components/Editor.svelte'
+  import ImageDialog from './lib/components/ImageDialog.svelte'
   import NameDialog from './lib/components/NameDialog.svelte'
   import NewProjectDialog from './lib/components/NewProjectDialog.svelte'
   import PdfView from './lib/components/PdfView.svelte'
@@ -10,7 +11,7 @@
   import Sidebar from './lib/components/Sidebar.svelte'
   import TopBar from './lib/components/TopBar.svelte'
   import Welcome from './lib/components/Welcome.svelte'
-  import { app, cancel, checkTex, compile, forward, saveAll, store } from './lib/state.svelte'
+  import { app, cancel, checkTex, compile, forward, saveAll, store, syncDisk } from './lib/state.svelte'
 
   const saved = (() => {
     try {
@@ -92,7 +93,7 @@
   })
 </script>
 
-<svelte:window onkeydown={shortcuts} onbeforeunload={(e) => app.tabs.some((t) => t.dirty) && e.preventDefault()} />
+<svelte:window onfocus={syncDisk} onkeydown={shortcuts} onbeforeunload={(e) => app.tabs.some((t) => t.dirty) && e.preventDefault()} />
 
 {#snippet separator(side: Side, value: number)}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (separator kéo được là widget) -->
@@ -133,6 +134,7 @@
 
 {#if app.newDialog}<NewProjectDialog />{/if}
 {#if app.prompt}<NameDialog />{/if}
+{#if app.image}<ImageDialog />{/if}
 
 <style>
   main { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }

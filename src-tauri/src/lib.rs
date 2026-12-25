@@ -51,6 +51,11 @@ fn read_file(app: State<App>, path: &str) -> Result<String> {
 }
 
 #[command(async)]
+fn read_image(app: State<App>, path: &str) -> Result<Response> {
+    project::read_bytes(&app.root()?, path).map(Response::new)
+}
+
+#[command(async)]
 fn write_file(app: State<App>, path: &str, content: &str) -> Result<()> {
     project::write(&app.root()?, path, content)
 }
@@ -58,6 +63,11 @@ fn write_file(app: State<App>, path: &str, content: &str) -> Result<()> {
 #[command(async)]
 fn create_entry(app: State<App>, path: &str, dir: bool) -> Result<()> {
     project::create_entry(&app.root()?, path, dir)
+}
+
+#[command(async)]
+fn import_file(app: State<App>, src: &str, dir: &str) -> Result<()> {
+    project::import_file(&app.root()?, src, dir)
 }
 
 #[command(async)]
@@ -138,8 +148,10 @@ pub fn run() {
             create_project,
             list_tree,
             read_file,
+            read_image,
             write_file,
             create_entry,
+            import_file,
             rename_entry,
             delete_entry,
             set_main,

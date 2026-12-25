@@ -6,6 +6,7 @@ App desktop soạn LaTeX, miễn phí và mã nguồn mở. Gõ bên trái, xem 
 - pdfLaTeX, LaTeX, XeLaTeX, LuaLaTeX. App tự gợi ý theo dòng `% !TEX program = xelatex`, theo `latexmkrc` của Overleaf hoặc theo gói đang dùng.
 - Báo lỗi bằng tiếng Việt, bấm vào là tới đúng dòng.
 - Thiếu gói thì app hỏi rồi cài giúp (cần TinyTeX hoặc TeX Live).
+- Xem ảnh và PDF trong project, thêm file có sẵn bằng một nút.
 - Nhảy hai chiều giữa mã và PDF.
 - Mẫu: trống, báo cáo, đề kiểm tra.
 

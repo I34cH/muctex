@@ -1,7 +1,7 @@
 <script lang="ts">
   import { SvelteSet } from 'svelte/reactivity'
   import type { Node } from '../api'
-  import { app, askName, createEntry, deleteEntry, openFile, renameEntry, setMainFile } from '../state.svelte'
+  import { app, askName, createEntry, deleteEntry, importFiles, openFile, renameEntry, setMainFile } from '../state.svelte'
   import Icon from './Icon.svelte'
 
   const expanded = new SvelteSet<string>()
@@ -27,8 +27,9 @@
     else if (!expanded.delete(node.path)) expanded.add(node.path)
   }
 
+  const base = $derived(!current ? '' : current.dir ? current.path + '/' : parentOf(current.path))
+
   async function create(dir: boolean) {
-    const base = !current ? '' : current.dir ? current.path + '/' : parentOf(current.path)
     const name = await askName(`${dir ? 'Thư mục' : 'File'} mới trong ${base || 'thư mục gốc'}`)
     if (!name) return
     if (current?.dir) expanded.add(current.path)
@@ -72,6 +73,7 @@
 <div class="head">
   <strong>{app.project?.name}</strong>
   <button class="icon" aria-label="File mới" title="File mới" onclick={() => create(false)}><Icon name="newFile" /></button>
+  <button class="icon" aria-label="Thêm file có sẵn" title="Thêm file có sẵn (ảnh, .bib...)" onclick={() => importFiles(base.slice(0, -1))}><Icon name="figure" /></button>
   <button class="icon" aria-label="Thư mục mới" title="Thư mục mới" onclick={() => create(true)}><Icon name="newFolder" /></button>
 </div>
 <div class="head actions">

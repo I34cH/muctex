@@ -5,8 +5,6 @@
   import { app, installMissing, inverse } from '../state.svelte'
   import Icon from './Icon.svelte'
 
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString()
-
   type Page = { div: HTMLDivElement; w: number; h: number; scale: number; seq: number; visible: boolean; task?: pdfjs.RenderTask }
   type Doc = { loading: pdfjs.PDFDocumentLoadingTask; pdf: pdfjs.PDFDocumentProxy; pages: Page[] }
 

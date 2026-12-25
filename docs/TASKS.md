@@ -38,9 +38,17 @@ Kiểm T8 đến T11 và T14: `npm run check` không lỗi và chạy thử trê
 - [x] Kéo giãn khung Vấn đề.
 - [x] Cài `makeindex`, `biber`; báo lỗi rõ cho tài liệu trống, thiếu gói tiếng Việt, shell-escape.
 
+## 0.1.2
+
+- [x] Xem ảnh, SVG và trang đầu của PDF ngay trong app.
+- [x] Thêm file có sẵn vào project.
+- [x] Quay lại app thì cập nhật cây file và nạp phần sửa từ app khác.
+- [x] Nhận ra file chính có BOM ở đầu.
+- [x] Tăng số lần tự chạy lại khi XeLaTeX sập từ 3 lên 6.
+
 ## Còn để ngỏ
 
 - [ ] Thử gõ thật bằng Unikey/Telex khi bật tự biên dịch (mới thử bằng giả lập).
 - [ ] Thử hộp thoại Xuất PDF, tài liệu dài trên 100 trang, macOS, Linux, MiKTeX.
 - [ ] Công thức dùng lệnh tự định nghĩa hiện chữ đỏ ở chế độ Visual.
-- [ ] File bị sửa ở app khác khi đang mở thì chưa tự nạp lại.
+- [ ] Xem trước ảnh EPS và TIFF; kéo thả file vào app; mở thẳng file .zip tải từ Overleaf.

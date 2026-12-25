@@ -12,7 +12,8 @@ pub const PDF: &str = ".muctex/build/output.pdf";
 pub const SYNCTEX: &str = ".muctex/build/output.synctex.gz";
 const BUILD: &str = ".muctex/build";
 const MAX_LOG: usize = 200_000;
-const TRIES: usize = 3;
+// Trên máy thật đã gặp 3 lần sập trong nửa phút rồi mới qua.
+const TRIES: usize = 6;
 
 #[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]

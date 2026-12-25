@@ -140,9 +140,13 @@ pub fn tree(root: &Path) -> Result<Vec<Node>, String> {
 }
 
 pub fn read(root: &Path, rel: &str) -> Result<String, String> {
-    let bytes = fs::read(resolve(root, rel)?).map_err(|e| format!("Không đọc được {rel}: {e}"))?;
+    let bytes = read_bytes(root, rel)?;
     // Không đọc kiểu "lossy": lưu lại sẽ phá nội dung gốc.
     String::from_utf8(bytes).map_err(|_| format!("{rel} không phải văn bản UTF-8"))
+}
+
+pub fn read_bytes(root: &Path, rel: &str) -> Result<Vec<u8>, String> {
+    fs::read(resolve(root, rel)?).map_err(|e| format!("Không đọc được {rel}: {e}"))
 }
 
 pub fn write(root: &Path, rel: &str, content: &str) -> Result<(), String> {
@@ -174,6 +178,23 @@ pub fn create_entry(root: &Path, rel: &str, dir: bool) -> Result<(), String> {
         fs::File::create_new(&path).map(drop)
     };
     result.map_err(|e| format!("Không tạo được {rel}: {e}"))
+}
+
+/// Chép một file ngoài vào thư mục `dir` của project ("" là gốc), không ghi đè.
+pub fn import_file(root: &Path, src: &str, dir: &str) -> Result<(), String> {
+    let src = Path::new(src);
+    let name = src.file_name().unwrap_or_default().to_string_lossy();
+    check_name(&name)?;
+    let dst = resolve(root, &if dir.is_empty() { name.to_string() } else { format!("{dir}/{name}") })?;
+    let mut from = fs::File::open(src).map_err(|e| format!("Không đọc được {name}: {e}"))?;
+    let mut to = fs::File::create_new(&dst).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => format!("{name} đã tồn tại trong thư mục này"),
+        _ => format!("Không thêm được {name}: {e}"),
+    })?;
+    std::io::copy(&mut from, &mut to).map(drop).map_err(|e| {
+        let _ = fs::remove_file(&dst);
+        format!("Không thêm được {name}: {e}")
+    })
 }
 
 pub fn rename(root: &Path, from: &str, to: &str) -> Result<(), String> {
@@ -216,7 +237,7 @@ pub fn main_file(root: &Path) -> Option<String> {
             fs::read(e.path()).is_ok_and(|b| {
                 String::from_utf8_lossy(&b)
                     .lines()
-                    .any(|l| l.trim_start().starts_with("\\documentclass"))
+                    .any(|l| l.trim_start_matches('\u{feff}').trim_start().starts_with("\\documentclass"))
             })
         })
         .map(|e| e.file_name().to_string_lossy().into_owned())
@@ -336,12 +357,41 @@ pub mod tests {
         rename(r, "bai", "Bai").unwrap();
         assert_eq!(main_file(r).as_deref(), Some("Bai/de.tex"));
         assert_eq!(read(r, "Bai/de.tex").unwrap(), "  \\documentclass{article}\r\nTiếng Việt");
+        fs::write(r.join("ảnh.png"), [0x89, 0xff, 0]).unwrap();
+        assert_eq!(read_bytes(r, "ảnh.png").unwrap(), [0x89, 0xff, 0]);
+        assert!(read_bytes(r, "../ảnh.png").is_err());
+        fs::remove_file(r.join("ảnh.png")).unwrap();
         assert!(create_entry(r, "phu.tex", false).is_err());
         assert_eq!(read(r, "phu.tex").unwrap(), "x");
         let names: Vec<_> = tree(r).unwrap().into_iter().map(|n| n.name).collect();
         assert_eq!(names, ["Bai", "a.tex", "phu.tex"]);
         let hits = search(r, "TIẾNG").unwrap();
         assert_eq!((hits[0].path.as_str(), hits[0].line), ("Bai/de.tex", 2));
+    }
+
+    #[test]
+    fn import_copies_without_overwriting() {
+        let (t, outside) = (Temp::new("import"), Temp::new("import ngoài"));
+        let r = &t.0;
+        let src = outside.0.join("ảnh 1.png");
+        fs::write(&src, [1, 0, 255]).unwrap();
+        let src = src.to_str().unwrap();
+        create_entry(r, "hình", true).unwrap();
+        import_file(r, src, "").unwrap();
+        import_file(r, src, "hình").unwrap();
+        assert_eq!(read_bytes(r, "hình/ảnh 1.png").unwrap(), [1, 0, 255]);
+        fs::write(src, "khác").unwrap();
+        assert!(import_file(r, src, "hình").unwrap_err().contains("đã tồn tại"));
+        assert_eq!(read_bytes(r, "hình/ảnh 1.png").unwrap(), [1, 0, 255]);
+        assert!(import_file(r, src, "..").is_err());
+        assert!(import_file(r, outside.0.to_str().unwrap(), "hình").is_err(), "thư mục không phải file");
+    }
+
+    #[test]
+    fn finds_main_file_with_bom() {
+        let t = Temp::new("bom");
+        write(&t.0, "bai.tex", "\u{feff}\\documentclass{article}").unwrap();
+        assert_eq!(main_file(&t.0).as_deref(), Some("bai.tex"));
     }
 
     #[test]

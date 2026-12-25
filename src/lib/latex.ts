@@ -1,5 +1,18 @@
 export const BINARY = /\.(png|jpe?g|gif|bmp|webp|tiff?|ico|pdf|eps|ps|zip|rar|7z|gz|tar|docx?|xlsx?|pptx?|exe|dll|ttf|otf|woff2?|mp[34])$/i
 
+// Các loại xem trước được
+export const IMAGE = /\.(png|jpe?g|gif|bmp|webp|ico|svg|pdf)$/i
+
+/** Đoạn khác nhau nhỏ nhất giữa hai văn bản, để con trỏ và chỗ cuộn không bị nhảy. */
+export function changed(old: string, next: string) {
+  let from = 0
+  while (from < old.length && old[from] === next[from]) from++
+  let to = old.length
+  let end = next.length
+  while (to > from && end > from && old[to - 1] === next[end - 1]) to--, end--
+  return { from, to, insert: next.slice(from, end) }
+}
+
 export const isUnder = (path: string, base: string) => path === base || path.startsWith(base + '/')
 export const rebase = (path: string, from: string, to: string) => (isUnder(path, from) ? to + path.slice(from.length) : path)
 export const seconds = (ms: number) => (ms / 1000).toFixed(2).replace('.', ',')

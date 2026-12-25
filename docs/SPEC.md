@@ -48,8 +48,10 @@ open_project(path): Project                       // đường dẫn tuyệt đ�
 create_project(parent, name, template): Project   // template: "blank" | "report" | "exam"
 list_tree(): Node[]
 read_file(path): string
+read_image(path): ArrayBuffer
 write_file(path, content): void
 create_entry(path, dir): void
+import_file(src, dir): void                       // chép file ngoài vào project, không ghi đè
 rename_entry(from, to): void
 delete_entry(path): void                          // vào thùng rác
 set_main(path): void
@@ -74,7 +76,7 @@ synctex_inverse(page, x, y): SrcPos | null
 - **Đường nhanh:** lần trước đã chạy đủ và thành công với cùng engine, cùng file chính thì gọi thẳng engine, bỏ qua latexmk. Lặp lại đến khi các file phụ (`.aux`, `.toc`...) không đổi. Trích dẫn, chỉ mục hay file `.bib` đổi thì quay về latexmk.
 - **Engine:** dòng `% !TEX program = xelatex` trong 10 dòng đầu file chính thắng lựa chọn trên giao diện. `latex` đi qua dvips và ps2pdf nên cần Ghostscript.
 - **Gợi ý engine** khi người dùng chưa chọn: dòng `!TEX`, rồi `$pdf_mode` trong `latexmkrc` (chỉ đọc chữ, không chạy), rồi các gói cần Unicode như `fontspec`.
-- **Engine bị sập:** log không có dòng kết thúc nghĩa là tiến trình chết giữa chừng. Dọn file phụ rồi chạy lại, tối đa 3 lần. XeTeX trên Windows sập ngẫu nhiên khoảng 1 trong 20 lượt.
+- **Engine bị sập:** log không có dòng kết thúc nghĩa là tiến trình chết giữa chừng. Dọn file phụ rồi chạy lại, tối đa 6 lần. XeTeX trên Windows sập ngẫu nhiên, có lúc vài lần liền; chưa rõ nguyên nhân gốc.
 - **Công cụ thiếu:** `makeindex` và `biber` được cài qua cùng luồng với gói thiếu.
 - **File chính:** lưu ở `.muctex/project.json`. Chưa có thì chọn file `.tex` ở gốc có `\documentclass`, ưu tiên `main.tex`.
 - **Cài gói:** chỉ chạy sau khi người dùng bấm đồng ý. Tên file phải khớp `[A-Za-z0-9._-]+` và không bắt đầu bằng `-`.
