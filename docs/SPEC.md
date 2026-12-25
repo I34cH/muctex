@@ -33,7 +33,7 @@ src-tauri/templates/ mẫu project
 Mọi `path` là đường dẫn tương đối với project, dùng dấu `/`. Backend giữ `root` của project đang mở; giao diện không gửi `root`. Lệnh lỗi trả chuỗi tiếng Việt hiển thị được ngay.
 
 ```ts
-type Project    = { root: string; name: string; main: string | null };
+type Project    = { root: string; name: string; main: string | null; engine: Engine | null }; // engine: gợi ý
 type Node       = { path: string; name: string; dir: boolean; children: Node[] };
 type Diagnostic = { level: "error" | "warning"; message: string; file: string | null; line: number | null };
 type CompileResult = { ok: boolean; cancelled: boolean; ms: number; hasPdf: boolean; stale: boolean; // stale: PDF đang có là của lần biên dịch trước
@@ -73,6 +73,9 @@ synctex_inverse(page, x, y): SrcPos | null
 - Mỗi lúc chỉ một lần biên dịch. Huỷ phải dừng cả tiến trình con.
 - **Đường nhanh:** lần trước đã chạy đủ và thành công với cùng engine, cùng file chính thì gọi thẳng engine, bỏ qua latexmk. Lặp lại đến khi các file phụ (`.aux`, `.toc`...) không đổi. Trích dẫn, chỉ mục hay file `.bib` đổi thì quay về latexmk.
 - **Engine:** dòng `% !TEX program = xelatex` trong 10 dòng đầu file chính thắng lựa chọn trên giao diện. `latex` đi qua dvips và ps2pdf nên cần Ghostscript.
+- **Gợi ý engine** khi người dùng chưa chọn: dòng `!TEX`, rồi `$pdf_mode` trong `latexmkrc` (chỉ đọc chữ, không chạy), rồi các gói cần Unicode như `fontspec`.
+- **Engine bị sập:** log không có dòng kết thúc nghĩa là tiến trình chết giữa chừng. Dọn file phụ rồi chạy lại, tối đa 3 lần. XeTeX trên Windows sập ngẫu nhiên khoảng 1 trong 20 lượt.
+- **Công cụ thiếu:** `makeindex` và `biber` được cài qua cùng luồng với gói thiếu.
 - **File chính:** lưu ở `.muctex/project.json`. Chưa có thì chọn file `.tex` ở gốc có `\documentclass`, ưu tiên `main.tex`.
 - **Cài gói:** chỉ chạy sau khi người dùng bấm đồng ý. Tên file phải khớp `[A-Za-z0-9._-]+` và không bắt đầu bằng `-`.
 - Cây file ẩn các mục bắt đầu bằng dấu chấm.

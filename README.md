@@ -3,11 +3,15 @@
 App desktop soạn LaTeX, miễn phí và mã nguồn mở. Gõ bên trái, xem PDF bên phải. Không cần tài khoản, không cần Docker, file nằm trên máy bạn.
 
 - Hai chế độ Code và Visual trên cùng một file LaTeX.
-- pdfLaTeX, LaTeX, XeLaTeX, LuaLaTeX. Có thể chọn riêng cho từng tài liệu bằng dòng `% !TEX program = xelatex`.
+- pdfLaTeX, LaTeX, XeLaTeX, LuaLaTeX. App tự gợi ý theo dòng `% !TEX program = xelatex`, theo `latexmkrc` của Overleaf hoặc theo gói đang dùng.
 - Báo lỗi bằng tiếng Việt, bấm vào là tới đúng dòng.
 - Thiếu gói thì app hỏi rồi cài giúp (cần TinyTeX hoặc TeX Live).
 - Nhảy hai chiều giữa mã và PDF.
 - Mẫu: trống, báo cáo, đề kiểm tra.
+
+## Tải về
+
+Bộ cài Windows ở trang [Releases](https://github.com/I34cH/muctex/releases/latest). Bộ cài chưa ký số nên Windows có thể cảnh báo; bạn đối chiếu được mã SHA-256 ghi ở trang đó.
 
 ## Cần có TeX
 

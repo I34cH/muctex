@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 
-export type Project = { root: string; name: string; main: string | null }
+export type Project = { root: string; name: string; main: string | null; engine: Engine | null }
 export type Node = { path: string; name: string; dir: boolean; children: Node[] }
 export type Diagnostic = { level: 'error' | 'warning'; message: string; file: string | null; line: number | null }
 export type CompileResult = {

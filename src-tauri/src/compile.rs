@@ -12,6 +12,7 @@ pub const PDF: &str = ".muctex/build/output.pdf";
 pub const SYNCTEX: &str = ".muctex/build/output.synctex.gz";
 const BUILD: &str = ".muctex/build";
 const MAX_LOG: usize = 200_000;
+const TRIES: usize = 3;
 
 #[derive(Serialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]
@@ -135,52 +136,66 @@ pub fn compile(runner: &Runner, root: &Path, engine: &str) -> Result<CompileResu
     let marker = build.join("last-full-run");
     let stamp = format!("{engine}\n{main}");
 
+    // XeTeX trên Windows thỉnh thoảng tự sập (0xc0000005) dù tài liệu đúng; chạy lại là qua.
     let mut outcome = None;
-    if fs::read_to_string(&marker).is_ok_and(|m| m == stamp) && !bib_changed(root, &build) {
-        outcome = direct(runner, root, &build, &latexmk, &engine, &input)?;
-    }
-    if outcome.is_none() {
-        let _ = fs::remove_file(&marker);
-        let _ = fs::remove_file(build.join("output.log"));
-        let mut cmd = tex_command(&latexmk, root);
-        cmd.args([
-            // .latexmkrc là mã Perl: project lạ có thể chạy lệnh qua nó.
-            "-norc", "-cd-", "-g", mode, "-jobname=output",
-            &format!("-outdir={BUILD}"),
-        ])
-        .args(TEX_FLAGS)
-        .arg(&input);
-        outcome = runner.run(cmd)?;
-        if matches!(outcome, Some((true, _))) {
-            let _ = fs::write(&marker, &stamp);
+    let mut log = None;
+    let mut crashed = false;
+    for _ in 0..TRIES {
+        outcome = run_once(runner, root, &build, &latexmk, &engine, mode, &input, &marker, &stamp)?;
+        log = fs::read(build.join("output.log")).ok().map(|b| String::from_utf8_lossy(&b).into_owned());
+        crashed = matches!(outcome, Some((false, _))) && log.as_deref().is_some_and(|l| !finished(l));
+        if !crashed {
+            break;
         }
+        // File phụ ghi dở sẽ làm lượt sau báo lỗi sai.
+        remove_aux(&build);
     }
 
     let ms = started.elapsed().as_millis() as u64;
     let has_pdf = pdf.is_file();
-    let Some((ok, output)) = outcome else {
+    let Some((mut ok, output)) = outcome else {
         let _ = fs::remove_file(&marker);
         return Ok(CompileResult { cancelled: true, ms, has_pdf, stale: has_pdf, ..Default::default() });
     };
-    let log = fs::read(build.join("output.log"))
-        .map(|b| String::from_utf8_lossy(&b).into_owned())
-        .unwrap_or_else(|_| output.clone());
+    let log = log.unwrap_or_else(|| output.clone());
     let mut parsed = log::parse(&log);
+    let error = |message: String| Diagnostic { level: "error", message, file: None, line: None };
+    let empty = log.contains("No pages of output");
+    if crashed {
+        parsed.diagnostics.push(error(format!(
+            "{engine} bị sập giữa chừng {TRIES} lần liên tiếp. Đây là lỗi của bộ TeX trên máy, không phải của tài liệu. Hãy thử bộ biên dịch khác hoặc cập nhật TeX."
+        )));
+    } else if empty {
+        ok = false;
+        parsed.diagnostics.push(error(
+            "Tài liệu chưa có nội dung để in. Hãy viết gì đó giữa \\begin{document} và \\end{document}.".into(),
+        ));
+    }
+    if !ok {
+        for tool in tex::TOOLS {
+            if output.contains(&format!("Running '{tool} ")) && tex::find(tool).is_none() {
+                parsed.diagnostics.push(error(format!("Máy chưa có công cụ {tool} mà tài liệu này cần")));
+                parsed.missing.push(tool.to_string());
+            }
+        }
+    }
+    if output.contains("Running 'bib") {
+        let blg = fs::read(build.join("output.blg")).unwrap_or_default();
+        let level = if ok { "warning" } else { "error" };
+        for message in log::bib_errors(&String::from_utf8_lossy(&blg)) {
+            parsed.diagnostics.push(Diagnostic { level, ..error(message) });
+        }
+    }
     if !ok {
         let _ = fs::remove_file(&marker);
         // File phụ hỏng (thường do lần chạy trước bị ngắt) sẽ gây lỗi mãi nếu không dọn.
         if parsed.diagnostics.iter().any(|d| {
             d.level == "error" && d.file.as_deref().is_some_and(|f| f.contains(BUILD))
         }) {
-            for path in aux_files(&build).into_keys() {
-                let _ = fs::remove_file(path);
-            }
+            remove_aux(&build);
         }
         if !parsed.diagnostics.iter().any(|d| d.level == "error") {
-            let lines: Vec<&str> = output.lines().filter(|l| !l.trim().is_empty()).collect();
-            let tail = lines[lines.len().saturating_sub(6)..].join("\n");
-            let message = format!("Biên dịch không thành công:\n{tail}");
-            parsed.diagnostics.push(Diagnostic { level: "error", message, file: None, line: None });
+            parsed.diagnostics.push(error(format!("Biên dịch không thành công:\n{}", summary(&output))));
         }
     }
     for d in &mut parsed.diagnostics {
@@ -219,6 +234,102 @@ fn tex_input(root: &Path, main: &str) -> Result<String, String> {
     let wrapper = ".muctex/main.tex";
     fs::write(project::resolve(root, wrapper)?, format!("\\input{{{main}}}\n")).map_err(|e| e.to_string())?;
     Ok(format!("./{wrapper}"))
+}
+
+/// Một lượt biên dịch: đường nhanh nếu được, không thì latexmk chạy đủ.
+#[allow(clippy::too_many_arguments)]
+fn run_once(
+    runner: &Runner,
+    root: &Path,
+    build: &Path,
+    latexmk: &Path,
+    engine: &str,
+    mode: &str,
+    input: &str,
+    marker: &Path,
+    stamp: &str,
+) -> Result<Option<(bool, String)>, String> {
+    if fs::read_to_string(marker).is_ok_and(|m| m == stamp) && !bib_changed(root, build) {
+        let outcome = direct(runner, root, build, latexmk, engine, input)?;
+        if outcome.is_some() {
+            return Ok(outcome);
+        }
+    }
+    let _ = fs::remove_file(marker);
+    let _ = fs::remove_file(build.join("output.log"));
+    let mut cmd = tex_command(latexmk, root);
+    cmd.args([
+        // .latexmkrc là mã Perl: project lạ có thể chạy lệnh qua nó.
+        "-norc", "-cd-", "-g", mode, "-jobname=output",
+        &format!("-outdir={BUILD}"),
+    ])
+    .args(TEX_FLAGS)
+    .arg(input);
+    let outcome = runner.run(cmd)?;
+    if matches!(outcome, Some((true, _))) {
+        let _ = fs::write(marker, stamp);
+    }
+    Ok(outcome)
+}
+
+/// TeX luôn ghi một trong các dòng này trước khi thoát, kể cả khi tài liệu có lỗi.
+fn finished(log: &str) -> bool {
+    ["Output written on ", "No pages of output", "==> Fatal error occurred"].iter().any(|s| log.contains(s))
+}
+
+fn remove_aux(build: &Path) {
+    for path in aux_files(build).into_keys() {
+        let _ = fs::remove_file(path);
+    }
+}
+
+/// Phần tóm tắt lỗi của latexmk, bỏ lời khuyên chung và dòng lệnh dài phía sau.
+fn summary(output: &str) -> String {
+    if let Some((_, rest)) = output.rsplit_once("Collected error summary") {
+        let lines = rest.lines().skip(1).take_while(|l| !l.trim().is_empty());
+        return lines.map(str::trim).collect::<Vec<_>>().join("\n");
+    }
+    let lines: Vec<&str> = output.lines().filter(|l| !l.trim().is_empty()).collect();
+    lines[lines.len().saturating_sub(6)..].join("\n")
+}
+
+/// Engine nên dùng khi người dùng chưa chọn: dòng !TEX, rồi latexmkrc, rồi các gói cần Unicode.
+pub fn suggested_engine(root: &Path, main: &str) -> Option<String> {
+    magic_engine(root, main).or_else(|| rc_engine(root)).or_else(|| {
+        let text = project::read(root, main).ok()?;
+        let preamble = text.split("\\begin{document}").next()?;
+        let uses = |names: &[&str]| {
+            preamble
+                .lines()
+                .map(|l| l.split('%').next().unwrap_or_default())
+                .filter(|l| l.contains("\\usepackage"))
+                .any(|l| l.split(|c: char| !c.is_alphanumeric() && c != '-').any(|w| names.contains(&w)))
+        };
+        if uses(&["luacode", "luatexja"]) {
+            Some("lualatex".into())
+        } else if uses(&["fontspec", "polyglossia", "unicode-math", "xeCJK"]) {
+            Some("xelatex".into())
+        } else {
+            None
+        }
+    })
+}
+
+/// Chỉ đọc số của $pdf_mode trong latexmkrc như một đoạn chữ, không bao giờ chạy file này.
+fn rc_engine(root: &Path) -> Option<String> {
+    let text = ["latexmkrc", ".latexmkrc"].iter().find_map(|f| project::read(root, f).ok())?;
+    let mode = text.lines().rev().find_map(|l| {
+        let value = l.trim().strip_prefix("$pdf_mode")?.trim_start().strip_prefix('=')?;
+        value.trim_start().chars().next()
+    })?;
+    let engine = match mode {
+        '1' => "pdflatex",
+        '2' | '3' => "latex",
+        '4' => "lualatex",
+        '5' => "xelatex",
+        _ => return None,
+    };
+    Some(engine.into())
 }
 
 const TEX_FLAGS: [&str; 4] =
@@ -487,6 +598,22 @@ mod tests {
         panic!("vẫn thiếu gói sau 20 lượt");
     }
 
+    /// Biên dịch một project có thật: MUCTEX_PROJECT=<thư mục> MUCTEX_ENGINES=lualatex,xelatex,xelatex
+    #[test]
+    #[ignore]
+    fn real_project() {
+        let root = PathBuf::from(std::env::var("MUCTEX_PROJECT").unwrap());
+        let runner = Runner::default();
+        for engine in std::env::var("MUCTEX_ENGINES").unwrap().split(',') {
+            let r = compile(&runner, &root, engine).unwrap();
+            eprintln!("{engine}: ok={} stale={} {} ms thiếu={:?}", r.ok, r.stale, r.ms, r.missing);
+            for d in r.diagnostics.iter().filter(|d| d.level == "error") {
+                eprintln!("  {d:?}");
+            }
+            assert!(r.ok, "{engine} hỏng");
+        }
+    }
+
     #[test]
     fn report_fast_path_updates_references() {
         if !has_tex() {
@@ -559,6 +686,43 @@ mod tests {
             job.join().unwrap()
         });
         assert!(r.cancelled && started.elapsed().as_secs() < 15, "{r:?}");
+    }
+
+    #[test]
+    fn detects_crash_from_unfinished_log() {
+        assert!(!finished("This is XeTeX\n(./main.tex\n [2]\nClass scrreprt Warning: a complet"));
+        assert!(finished("Output written on .muctex/build/output.xdv (30 pages, 487820 bytes)."));
+        assert!(finished("./a.tex:6:  ==> Fatal error occurred, no output PDF file produced!"));
+    }
+
+    #[test]
+    fn suggests_engine_like_overleaf_projects() {
+        let t = Temp::new("goi y");
+        let suggest = || suggested_engine(&t.0, "a.tex");
+        project::write(&t.0, "a.tex", "% \\usepackage{fontspec}\n\\begin{document}").unwrap();
+        assert_eq!(suggest(), None);
+        project::write(&t.0, "a.tex", "\\usepackage{amsmath,fontspec}\n\\begin{document}").unwrap();
+        assert_eq!(suggest().as_deref(), Some("xelatex"));
+        project::write(&t.0, "latexmkrc", "# $pdf_mode = 1;\n$pdf_mode = 4;\nsystem('x');").unwrap();
+        assert_eq!(suggest().as_deref(), Some("lualatex"));
+        project::write(&t.0, "a.tex", "% !TEX program = pdflatex\n").unwrap();
+        assert_eq!(suggest().as_deref(), Some("pdflatex"));
+    }
+
+    #[test]
+    fn explains_empty_document_and_missing_tool() {
+        if !has_tex() {
+            return;
+        }
+        let t = Temp::new("rong");
+        let doc = |body: &str| format!("\\documentclass{{article}}\\usepackage{{makeidx}}\\makeindex\n\\begin{{document}}{body}\\end{{document}}");
+        project::write(&t.0, "main.tex", &doc("")).unwrap();
+        let r = compile(&Runner::default(), &t.0, "pdflatex").unwrap();
+        assert!(!r.ok && r.diagnostics[0].message.contains("chưa có nội dung"), "{r:?}");
+        project::write(&t.0, "main.tex", &doc("A\\index{a}\\printindex")).unwrap();
+        let r = compile(&Runner::default(), &t.0, "pdflatex").unwrap();
+        let has_tool = tex::find("makeindex").is_some();
+        assert_eq!((r.ok, r.missing.is_empty()), (has_tool, has_tool), "{:?}", r.diagnostics);
     }
 
     #[test]

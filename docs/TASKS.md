@@ -31,6 +31,13 @@ Kiểm T8 đến T11 và T14: `npm run check` không lỗi và chạy thử trê
 - [x] **T12** Rà mã giao diện, chạy thử toàn bộ luồng: tạo đề, biên dịch, sửa lỗi, nhảy hai chiều, xuất PDF.
 - [x] **T13** README, LICENSE (MIT), bộ cài Windows.
 
+## 0.1.1
+
+- [x] Tự chạy lại khi XeLaTeX bị sập giữa chừng.
+- [x] Gợi ý engine từ `latexmkrc` và gói đang dùng.
+- [x] Kéo giãn khung Vấn đề.
+- [x] Cài `makeindex`, `biber`; báo lỗi rõ cho tài liệu trống, thiếu gói tiếng Việt, shell-escape.
+
 ## Còn để ngỏ
 
 - [ ] Thử gõ thật bằng Unikey/Telex khi bật tự biên dịch (mới thử bằng giả lập).

@@ -10,6 +10,7 @@ pub struct Project {
     pub root: String,
     pub name: String,
     pub main: Option<String>,
+    pub engine: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -32,12 +33,14 @@ pub fn open(path: &str) -> Result<(PathBuf, Project), String> {
     if !root.is_absolute() || !root.is_dir() {
         return Err(format!("Không mở được thư mục {path}"));
     }
+    let main = main_file(&root);
     let project = Project {
         root: path.to_string(),
         name: root
             .file_name()
             .map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned()),
-        main: main_file(&root),
+        engine: main.as_deref().and_then(|m| crate::compile::suggested_engine(&root, m)),
+        main,
     };
     Ok((root, project))
 }

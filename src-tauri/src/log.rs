@@ -138,6 +138,17 @@ fn missing_file(msg: &str) -> Option<String> {
     None
 }
 
+/// Lỗi trong file .blg của biber và bibtex.
+pub fn bib_errors(blg: &str) -> Vec<String> {
+    blg.lines()
+        .filter_map(|l| match l.split_once("ERROR - ") {
+            Some((_, message)) => Some(message),
+            None => ["I couldn't open", "I was expecting", "I found no"].iter().any(|p| l.starts_with(p)).then_some(l),
+        })
+        .map(|m| format!("Tài liệu tham khảo: {}", m.trim()))
+        .collect()
+}
+
 fn translate(raw: &str, context: Option<&str>) -> String {
     let quoted = |s: &str| {
         s.split_once('`')
@@ -173,8 +184,12 @@ fn translate(raw: &str, context: Option<&str>) -> String {
         "Môi trường này không tồn tại hoặc thiếu gói".into()
     } else if raw.contains("LaTeX Error: \\begin{") && raw.contains(" ended by ") {
         "\\begin và \\end không khớp nhau".into()
-    } else if raw.contains("Unicode character") {
-        "Ký tự này không gõ trực tiếp được; hãy dùng lệnh LaTeX hoặc XeLaTeX".into()
+    } else if raw.contains("Unicode character") || raw.contains("unavailable in encoding OT1") {
+        "Tài liệu chưa hỗ trợ chữ này; nếu viết tiếng Việt, hãy thêm \\usepackage[utf8]{vietnam} ở đầu file".into()
+    } else if raw.contains("requires either XeTeX") {
+        "Tài liệu này cần XeLaTeX hoặc LuaLaTeX; hãy đổi bộ biên dịch ở thanh trên".into()
+    } else if raw.to_lowercase().contains("shell escape") || raw.contains("-shell-escape") {
+        "Gói này cần chạy chương trình ngoài (shell-escape), MucTeX tắt tính năng này để an toàn".into()
     } else if raw.contains("Metric (TFM) file") {
         "Thiếu font chữ".into()
     } else {
@@ -224,6 +239,15 @@ mod tests {
         );
         assert_eq!(p.missing, ["tkz-tab.sty", "vnr1000.tfm"]);
         assert_eq!(p.diagnostics.len(), 3);
+    }
+
+    #[test]
+    fn reads_bibliography_errors() {
+        let blg = "[1] Config.pm:307> INFO - This is Biber\n[9] Utils.pm:410> ERROR - Cannot find 'ref.bib'!\nI couldn't open database file thieu.bib\n";
+        assert_eq!(
+            bib_errors(blg),
+            ["Tài liệu tham khảo: Cannot find 'ref.bib'!", "Tài liệu tham khảo: I couldn't open database file thieu.bib"]
+        );
     }
 
     #[test]

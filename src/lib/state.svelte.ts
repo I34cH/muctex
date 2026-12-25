@@ -35,7 +35,7 @@ export class Tab {
 
 type Recent = { root: string; name: string }
 
-function load<T>(key: string, fallback: T): T {
+export function load<T>(key: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem('muctex.' + key) ?? 'null') ?? fallback
   } catch {
@@ -241,7 +241,7 @@ async function switchProject(opener: () => Promise<Project>) {
       clearTimeout(autoTimer)
       app.tabs.forEach((x) => clearTimeout(x.timer))
       Object.assign(app, { project: next, tree: [], tabs: [], active: null, result: null, dismissed: '', pdf: null, jump: null, highlight: null, error: '' })
-      app.engine = load<Engine>(`engine:${next.root}`, 'pdflatex')
+      app.engine = load<Engine>(`engine:${next.root}`, next.engine ?? 'pdflatex')
       app.recent = [{ root: next.root, name: next.name }, ...app.recent.filter((r) => r.root !== next.root)].slice(0, 8)
       store('recent', app.recent)
       return next
@@ -320,6 +320,7 @@ export async function cancel() {
 export function setEngine(engine: Engine) {
   app.engine = engine
   if (app.project) store(`engine:${app.project.root}`, engine)
+  if (app.auto) void compile()
 }
 
 export async function installMissing() {

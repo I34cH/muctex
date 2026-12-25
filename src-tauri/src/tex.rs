@@ -29,6 +29,9 @@ pub fn find(tool: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+/// Công cụ TinyTeX không kèm sẵn. Tên gói trong TeX Live trùng tên công cụ.
+pub const TOOLS: [&str; 2] = ["makeindex", "biber"];
+
 fn known_dirs() -> Vec<PathBuf> {
     let env = |name: &str| std::env::var_os(name).map(PathBuf::from);
     let mut dirs = Vec::new();
@@ -98,6 +101,10 @@ pub fn install_missing(files: &[String]) -> Result<Vec<String>, String> {
         if file.is_empty() || file.starts_with('-') || !file.chars().all(safe) {
             return Err(format!("Tên file không hợp lệ: {file}"));
         }
+        if TOOLS.contains(&file.as_str()) {
+            packages.push(file.clone());
+            continue;
+        }
         let found = tlmgr(&["search", "--global", "--file", &format!("/{file}")])?;
         let package = package_for(&found, file)
             .ok_or_else(|| format!("Không có gói nào trong TeX Live chứa {file}"))?;
@@ -126,6 +133,9 @@ pub fn install_missing(files: &[String]) -> Result<Vec<String>, String> {
 }
 
 fn visible(file: &str) -> bool {
+    if TOOLS.contains(&file) {
+        return find(file).is_some();
+    }
     find("kpsewhich")
         .and_then(|k| command(&k).arg(file).output().ok())
         .is_some_and(|o| o.status.success() && !o.stdout.is_empty())
