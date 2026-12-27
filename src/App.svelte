@@ -10,7 +10,7 @@
   import Problems from './lib/components/Problems.svelte'
   import Sidebar from './lib/components/Sidebar.svelte'
   import TopBar from './lib/components/TopBar.svelte'
-  import Welcome from './lib/components/Welcome.svelte'
+  import Projects from './lib/components/Projects.svelte'
   import { app, cancel, checkTex, compile, forward, saveAll, store, syncDisk } from './lib/state.svelte'
 
   const saved = (() => {
@@ -137,7 +137,7 @@
     <div class="column"><PdfView /></div>
   </main>
 {:else}
-  <Welcome />
+  <Projects />
 {/if}
 
 {#if app.newDialog}<NewProjectDialog />{/if}
