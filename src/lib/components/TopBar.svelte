@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Engine } from '../api'
-  import { app, cancel, compile, exportPdf, pickProject, saveAll, setAuto, setEngine } from '../state.svelte'
+  import { app, cancel, closeProject, compile, exportPdf, saveAll, setAuto, setEngine } from '../state.svelte'
   import { seconds } from '../latex'
   import Icon from './Icon.svelte'
 
@@ -18,9 +18,7 @@
 
 <header>
   <button class="icon" aria-label="Ẩn hoặc hiện cột trái" title="Ẩn hoặc hiện cột trái" aria-pressed={sidebar} onclick={toggle}><Icon name="sidebar" /></button>
-  <span class="logo" role="img" aria-label="MucTeX"><Icon name="drop" /></span>
-  <button aria-label="Dự án mới" title="Dự án mới" onclick={() => (app.newDialog = true)}><Icon name="newFile" /><span class="label">Mới</span></button>
-  <button aria-label="Mở thư mục" title="Mở thư mục" onclick={pickProject}><Icon name="folder" /><span class="label">Mở</span></button>
+  <button aria-label="Về trang dự án" title="Về trang dự án" onclick={closeProject}><img src="/favicon.svg" alt="" width="24" height="24" />Dự án</button>
   <button aria-label="Lưu tất cả" title="Lưu tất cả" disabled={!app.tabs.some((t) => t.dirty)} onclick={saveAll}><Icon name="save" /><span class="label">Lưu</span></button>
 
   <strong>{app.project?.name}</strong>
@@ -46,7 +44,6 @@
 
 <style>
   header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--panel); white-space: nowrap; }
-  .logo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: #fff; }
   strong { flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   label { display: flex; align-items: center; gap: 4px; }
   input { accent-color: var(--accent); }
