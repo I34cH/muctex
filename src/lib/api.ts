@@ -35,7 +35,6 @@ export const importFile = (src: string, dir: string) => invoke<void>('import_fil
 export const writeNew = (path: string, data: ArrayBuffer) =>
   invoke<void>('write_new', data, { headers: { path: encodeURIComponent(path) } })
 export const duplicateEntry = (path: string) => invoke<string>('duplicate_entry', { path })
-export const exportEntry = (path: string, dest: string) => invoke<void>('export_entry', { path, dest })
 export const revealEntry = (path: string) => invoke<void>('reveal_entry', { path })
 export const renameEntry = (from: string, to: string) => invoke<void>('rename_entry', { from, to })
 export const deleteEntry = (path: string) => invoke<void>('delete_entry', { path })

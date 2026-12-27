@@ -37,7 +37,6 @@
     home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
     copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
     link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
-    download: 'M12 4v11M8 11l4 4 4-4M5 17v3h14v-3',
     upload: 'M12 16V5M8 9l4-4 4 4M5 17v3h14v-3',
     archive: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
     external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',

@@ -297,15 +297,6 @@ export async function duplicateEntry(path: string) {
   return copy
 }
 
-/** Lưu một bản của file ra ngoài project */
-export async function saveEntryAs(path: string) {
-  await attempt(async () => {
-    const dest = await save({ defaultPath: path.split('/').pop() })
-    if (!dest || !(await saveAll())) return
-    await api.exportEntry(path, dest)
-  })
-}
-
 export const copyText = (text: string) => attempt(() => navigator.clipboard.writeText(text))
 export const revealEntry = (path: string) => attempt(() => api.revealEntry(path))
 
@@ -447,7 +438,7 @@ export async function deleteProject(root: string) {
 
 export async function exportZip(root: string) {
   await exclusive(async () => {
-    const dest = await save({ defaultPath: `${nameOf(root)}.zip`, filters: [{ name: 'ZIP', extensions: ['zip'] }] })
+    const dest = await save({ title: 'Xuất dự án thành file .zip', defaultPath: `${nameOf(root)}.zip`, filters: [{ name: 'ZIP', extensions: ['zip'] }] })
     if (dest) await api.exportZip(root, dest)
   })
 }

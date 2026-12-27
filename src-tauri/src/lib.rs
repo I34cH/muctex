@@ -130,13 +130,6 @@ fn duplicate_entry(app: State<App>, path: &str) -> Result<String> {
 }
 
 #[command(async)]
-fn export_entry(app: State<App>, path: &str, dest: &str) -> Result<()> {
-    std::fs::copy(project::resolve(&app.root()?, path)?, dest)
-        .map(drop)
-        .map_err(|e| format!("Không ghi được {dest}: {e}"))
-}
-
-#[command(async)]
 fn reveal_entry(app: State<App>, path: &str) -> Result<()> {
     library::reveal(&project::resolve(&app.root()?, path)?)
 }
@@ -233,7 +226,6 @@ pub fn run() {
             import_file,
             write_new,
             duplicate_entry,
-            export_entry,
             reveal_entry,
             rename_entry,
             delete_entry,

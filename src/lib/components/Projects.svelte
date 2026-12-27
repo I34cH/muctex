@@ -42,7 +42,7 @@
       { label: 'Mở', icon: 'folder', run: () => openPath(r.root) },
       { label: 'Đổi tên', icon: 'pencil', run: () => renameProject(r.root) },
       { label: 'Nhân bản', icon: 'copy', run: () => duplicateProject(r.root) },
-      { label: 'Tải về .zip', icon: 'download', run: () => exportZip(r.root) },
+      { label: 'Xuất file .zip', icon: 'archive', run: () => exportZip(r.root) },
       { label: 'Mở trong Explorer', icon: 'external', run: () => revealProject(r.root) },
       null,
       forget(r),
@@ -127,7 +127,6 @@
                 <td class="actions">
                   {#if r.exists}
                     {@render action('Nhân bản', 'copy', r.name, () => duplicateProject(r.root))}
-                    {@render action('Tải về .zip', 'download', r.name, () => exportZip(r.root))}
                     {@render action('Chuyển vào thùng rác', 'trash', r.name, () => deleteProject(r.root))}
                     {@render action('Thao tác khác', 'more', r.name, (e) => menu(e, r))}
                   {:else}
@@ -166,7 +165,7 @@
   th { position: sticky; top: 0; z-index: 1; padding: 2px 8px; background: var(--surface); box-shadow: inset 0 -1px var(--border); text-align: left; font-size: 13px; font-weight: 600; }
   th button { margin-left: -8px; padding: 4px 8px; gap: 2px; }
   th.modified { width: 150px; }
-  th.actions { width: 150px; }
+  th.actions { width: 116px; }
   .arrow { display: inline-flex; transform: rotate(90deg); }
   .arrow.up { transform: rotate(-90deg); }
   .arrow :global(svg) { width: 14px; height: 14px; }
