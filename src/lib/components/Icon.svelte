@@ -52,5 +52,5 @@
   let { name }: { name: IconName } = $props()
 </script>
 
-<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"
+<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width={name === 'more' ? 3 : 1.7}
   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>

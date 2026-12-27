@@ -407,13 +407,21 @@ function setRecent(list: Recent[]) {
 
 const nameOf = (root: string) => root.split(/[\\/]/).filter(Boolean).pop() ?? root
 
+/** Mỗi lúc chỉ một thao tác trên cả project, để bấm đúp không nhân bản hai lần. */
+async function exclusive(fn: () => Promise<void>) {
+  if (app.busy) return
+  app.busy = true
+  await attempt(fn)
+  app.busy = false
+}
+
 /** Các hàm dưới đây chỉ dùng ở trang chủ, khi không mở project nào. */
 export const forgetProject = (root: string) => setRecent(app.recent.filter((r) => r.root !== root))
 
 export async function renameProject(root: string) {
   const name = await askName('Đổi tên dự án', nameOf(root))
   if (!name || name === nameOf(root)) return
-  await attempt(async () => {
+  await exclusive(async () => {
     const next = await api.renameProject(root, name)
     const engine = load<Engine | null>(`engine:${root}`, null)
     if (engine) store(`engine:${next}`, engine)
@@ -423,7 +431,7 @@ export async function renameProject(root: string) {
 }
 
 export async function duplicateProject(root: string) {
-  await attempt(async () => {
+  await exclusive(async () => {
     const copy = await api.duplicateProject(root)
     setRecent(app.recent.flatMap((r) => (r.root === root ? [r, { root: copy, name: nameOf(copy) }] : [r])))
   })
@@ -431,14 +439,14 @@ export async function duplicateProject(root: string) {
 
 export async function deleteProject(root: string) {
   if (!(await ask(`Chuyển cả thư mục này vào thùng rác?\n${root}`, { kind: 'warning', okLabel: 'Xoá', cancelLabel: 'Huỷ' }))) return
-  await attempt(async () => {
+  await exclusive(async () => {
     await api.deleteProject(root)
     forgetProject(root)
   })
 }
 
 export async function exportZip(root: string) {
-  await attempt(async () => {
+  await exclusive(async () => {
     const dest = await save({ defaultPath: `${nameOf(root)}.zip`, filters: [{ name: 'ZIP', extensions: ['zip'] }] })
     if (dest) await api.exportZip(root, dest)
   })

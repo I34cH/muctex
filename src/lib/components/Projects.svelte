@@ -175,8 +175,6 @@
   tbody tr:hover { background: var(--panel); }
   td.actions { padding-inline: 0; text-align: right; white-space: nowrap; }
   .actions button { vertical-align: middle; }
-  /* dấu ba chấm của Icon quá mảnh ở cỡ này */
-  .actions [title='Thao tác khác'] :global(svg) { stroke-width: 3; }
   .open:focus-visible { outline-offset: 2px; }
   .open { display: block; max-width: 100%; padding: 0; border: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; text-align: left; }
   button.open:hover { background: none; text-decoration: underline; }
