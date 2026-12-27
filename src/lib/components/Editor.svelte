@@ -4,7 +4,7 @@
   import { untrack } from 'svelte'
   import { format, visual, type Format } from '../codemirror'
   import { arrowTabs } from '../dom'
-  import { app, closeTab, editor, forward, setVisual, type Tab } from '../state.svelte'
+  import { app, closeTab, editing, editor, forward, setVisual, type Tab } from '../state.svelte'
   import { visualMode } from '../visual-mode'
   import Icon, { type IconName } from './Icon.svelte'
 
@@ -92,9 +92,9 @@
 
 <div class="tools" role="toolbar" aria-label="Chèn nhanh">
   {#each TOOLS as [kind, icon, label] (kind)}
-    <button class="icon" aria-label={label} title={label} disabled={!app.active} onclick={() => format(editor.view!, kind)}><Icon name={icon} /></button>
+    <button class="icon" aria-label={label} title={label} disabled={!editing()} onclick={() => format(editor.view!, kind)}><Icon name={icon} /></button>
   {/each}
-  <button class="icon" aria-label="Nhảy tới PDF (Ctrl+Alt+J)" title="Nhảy tới PDF (Ctrl+Alt+J)" disabled={!app.active || !app.pdf} onclick={forward}><Icon name="target" /></button>
+  <button class="icon" aria-label="Nhảy tới PDF (Ctrl+Alt+J)" title="Nhảy tới PDF (Ctrl+Alt+J)" disabled={!editing() || !app.pdf} onclick={forward}><Icon name="target" /></button>
   <div class="mode" role="group" aria-label="Chế độ soạn thảo">
     <button aria-pressed={!app.visual} title="Xem mã nguồn" onclick={() => setVisual(false)}>Code</button>
     <button aria-pressed={app.visual} title="Xem trực quan (chỉ với file .tex)" onclick={() => setVisual(true)}>Visual</button>
@@ -102,7 +102,8 @@
 </div>
 
 {#if !app.active}<p class="muted empty">Chọn một file ở cột trái để soạn thảo.</p>{/if}
-<div class="cm" bind:this={host} hidden={!app.active}></div>
+{#if app.active?.image}<img src={app.active.image.url} alt={app.active.path} />{/if}
+<div class="cm" bind:this={host} hidden={!editing()}></div>
 
 <style>
   .tabs { display: flex; overflow-x: auto; min-height: 38px; flex: none; border-bottom: 1px solid var(--border); }

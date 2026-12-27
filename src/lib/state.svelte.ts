@@ -2,15 +2,19 @@ import type { EditorState, StateEffect } from '@codemirror/state'
 import type { EditorView, ViewUpdate } from '@codemirror/view'
 import { ask, open, save } from '@tauri-apps/plugin-dialog'
 import * as api from './api'
+import type { IconName } from './components/Icon.svelte'
 import type { CompileResult, Engine, Node, PdfPos, Project, Template, TexInfo } from './api'
 import { createState } from './codemirror'
 import { BINARY, changed, IMAGE, isUnder, rebase } from './latex'
-import { preview } from './preview'
+import { preview, type Preview } from './preview'
 
 export class Tab {
   path = $state('')
   dirty = $state(false)
   version = $state(0)
+  /** Có giá trị thì đây là tab xem ảnh: không soạn thảo, không bao giờ ghi xuống đĩa. */
+  image = $state.raw<Preview | null>(null)
+  data?: ArrayBuffer
   closed = false
   eol: string
   state: EditorState
@@ -24,6 +28,7 @@ export class Tab {
   }
 
   update(u: ViewUpdate) {
+    if (this.image) return
     this.state = u.state
     if (!u.docChanged) return
     this.dirty = true
@@ -34,7 +39,9 @@ export class Tab {
   }
 }
 
-type Recent = { root: string; name: string }
+export type Recent = { root: string; name: string }
+/** null là vạch ngăn */
+export type MenuItem = { label: string; icon?: IconName; danger?: boolean; disabled?: boolean; run: () => unknown } | null
 
 export function load<T>(key: string, fallback: T): T {
   try {
@@ -66,9 +73,21 @@ export const app = $state({
   jump: null as { tab: Tab; line: number } | null,
   highlight: null as PdfPos | null,
   newDialog: false,
-  image: null as { path: string; url: string; info: string } | null,
+  menu: null as { x: number; y: number; label: string; items: MenuItem[] } | null,
   prompt: null as { title: string; value: string; done: (v: string | null) => void } | null,
 })
+
+/** Tab đang mở có phải văn bản không */
+export const editing = () => !!app.active && !app.active.image
+
+/** Mở menu tại con trỏ, hoặc ngay dưới nút nếu bấm bằng bàn phím. */
+export function openMenu(e: MouseEvent, label: string, items: MenuItem[]) {
+  e.preventDefault()
+  e.stopPropagation()
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const pointer = e.type === 'contextmenu' && (e.clientX || e.clientY)
+  app.menu = { x: pointer ? e.clientX : r.left, y: pointer ? e.clientY : r.bottom + 2, label, items }
+}
 
 export const editor: { view: EditorView | null } = { view: null }
 
@@ -115,6 +134,7 @@ export function setVisual(on: boolean) {
 
 async function writeTab(tab: Tab): Promise<boolean> {
   clearTimeout(tab.timer)
+  if (tab.image) return true
   while (tab.dirty && !tab.closed) {
     const doc = tab.state.doc
     try {
@@ -136,11 +156,8 @@ async function saveTabs(tabs: Tab[]) {
 export const saveAll = () => queue(() => saveTabs(app.tabs))
 
 export async function openFile(path: string, line?: number | null) {
-  if (IMAGE.test(path)) {
-    app.image = (await attempt(async () => preview(path, await api.readImage(path)))) ?? null
-    return
-  }
-  if (BINARY.test(path)) {
+  const image = IMAGE.test(path)
+  if (!image && BINARY.test(path)) {
     app.error = `Không mở được file nhị phân trong trình soạn thảo: ${path}`
     return
   }
@@ -149,9 +166,14 @@ export async function openFile(path: string, line?: number | null) {
     if (g !== generation) return
     let tab = app.tabs.find((x) => x.path === path)
     if (!tab) {
-      const text = await api.readFile(path)
+      const data = image ? await api.readImage(path) : undefined
+      const text = image ? '' : await api.readFile(path)
       if (text.includes('\0')) throw `Không mở được file nhị phân: ${path}`
       tab = new Tab(path, text)
+      if (data) {
+        tab.data = data
+        tab.image = await preview(path, data)
+      }
       app.tabs.push(tab)
     }
     app.active = tab
@@ -159,9 +181,26 @@ export async function openFile(path: string, line?: number | null) {
   }))
 }
 
-function drop(tab: Tab) {
+function setImage(tab: Tab, image: Preview) {
+  if (tab.image) URL.revokeObjectURL(tab.image.url)
+  tab.image = image
+}
+
+export const showPage = (tab: Tab, page: number) =>
+  attempt(async () => {
+    const image = await preview(tab.path, tab.data!, page)
+    if (tab.closed) URL.revokeObjectURL(image.url)
+    else setImage(tab, image)
+  })
+
+function release(tab: Tab) {
   tab.closed = true
   clearTimeout(tab.timer)
+  if (tab.image) URL.revokeObjectURL(tab.image.url)
+}
+
+function drop(tab: Tab) {
+  release(tab)
   const i = app.tabs.indexOf(tab)
   if (i < 0) return
   app.tabs.splice(i, 1)
@@ -182,12 +221,27 @@ export async function refreshTree() {
   if (tree && g === generation) app.tree = tree
 }
 
+function sameBytes(a: ArrayBuffer, b: ArrayBuffer) {
+  const [x, y] = [new Uint8Array(a), new Uint8Array(b)]
+  return x.length === y.length && x.every((v, i) => v === y[i])
+}
+
 /** Quay lại app: nạp file mới và phần sửa từ app khác. Tab đang gõ dở thì giữ bản đang gõ. */
 export async function syncDisk() {
   if (!app.project || app.busy) return
   await refreshTree()
   await queue(async () => {
     for (const tab of app.tabs) {
+      if (tab.image) {
+        const data = await api.readImage(tab.path).catch(() => null)
+        if (!data || sameBytes(data, tab.data!)) continue
+        const image = await preview(tab.path, data, tab.image.page).catch(() => null)
+        if (!image) continue
+        tab.data = data
+        setImage(tab, image)
+        scheduleCompile()
+        continue
+      }
       if (tab.dirty) continue
       const text = await api.readFile(tab.path).catch(() => null)
       if (text === null || text.includes('\0') || tab.dirty || tab.closed) continue
@@ -206,17 +260,59 @@ export async function syncDisk() {
   })
 }
 
-export async function importFiles(dir: string) {
-  const files = await attempt(() => open({ multiple: true, title: `Thêm file vào ${dir || 'thư mục gốc'}` }))
-  if (!files) return
+/** Thêm từng file, gom lỗi lại để một file trùng tên không chặn các file khác. */
+async function addAll<T>(list: Iterable<T>, add: (item: T) => Promise<void>) {
   const g = generation
   const errors: string[] = []
   await queue(async () => {
-    if (g !== generation) return
-    for (const file of files) await api.importFile(file, dir).catch((e) => errors.push(String(e)))
+    for (const item of list) if (g === generation) await add(item).catch((e) => errors.push(String(e)))
   })
   if (errors.length) app.error = errors.join('. ')
   await refreshTree()
+}
+
+const inDir = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)
+
+/** File kéo từ Explorer thả vào cây thư mục. `dir` rỗng là thư mục gốc. */
+export const dropFiles = (files: File[], dir: string) =>
+  addAll(files, async (f) => {
+    // Thư mục kéo vào cũng là một File nhưng không đọc được nội dung
+    const data = await f.arrayBuffer().catch(() => { throw `Không thêm được ${f.name}: chỉ kéo thả được file, không kéo được thư mục` })
+    await api.writeNew(inDir(dir, f.name), data)
+  })
+
+export async function moveEntry(from: string, dir: string) {
+  const to = inDir(dir, from.split('/').pop()!)
+  // Không chuyển thư mục vào chính nó
+  if (to !== from && !isUnder(dir, from)) await renameEntry(from, to)
+}
+
+export async function duplicateEntry(path: string) {
+  const g = generation
+  const copy = await attempt(() => queue(async () => {
+    if (g !== generation || !(await saveTabs(app.tabs.filter((x) => isUnder(x.path, path))))) return
+    return api.duplicateEntry(path)
+  }))
+  await refreshTree()
+  return copy
+}
+
+/** Lưu một bản của file ra ngoài project */
+export async function saveEntryAs(path: string) {
+  await attempt(async () => {
+    const dest = await save({ defaultPath: path.split('/').pop() })
+    if (!dest || !(await saveAll())) return
+    await api.exportEntry(path, dest)
+  })
+}
+
+export const copyText = (text: string) => attempt(() => navigator.clipboard.writeText(text))
+export const revealEntry = (path: string) => attempt(() => api.revealEntry(path))
+
+export async function importFiles(dir: string) {
+  const files = await attempt(() => open({ multiple: true, title: `Thêm file vào ${dir || 'thư mục gốc'}` }))
+  if (!files) return
+  await addAll(files, (file) => api.importFile(file, dir))
 }
 
 export const askName = (title: string, value = '') =>
@@ -271,7 +367,8 @@ export async function setMainFile(path: string) {
   }))
 }
 
-async function switchProject(opener: () => Promise<Project>) {
+/** `opener` trả về null nghĩa là đóng project, về trang chủ. */
+async function switchProject(opener: () => Promise<Project | null>) {
   if (app.busy) return
   app.busy = true
   try {
@@ -282,10 +379,11 @@ async function switchProject(opener: () => Promise<Project>) {
       generation++
       again = false
       clearTimeout(autoTimer)
-      app.tabs.forEach((x) => clearTimeout(x.timer))
-      Object.assign(app, { project: next, tree: [], tabs: [], active: null, result: null, dismissed: '', pdf: null, jump: null, highlight: null, error: '' })
+      app.tabs.forEach(release)
+      Object.assign(app, { project: next, tree: [], tabs: [], active: null, result: null, dismissed: '', pdf: null, jump: null, highlight: null, menu: null, error: '' })
+      if (!next) return null
       app.engine = load<Engine>(`engine:${next.root}`, next.engine ?? 'pdflatex')
-      app.recent = [{ root: next.root, name: next.name }, ...app.recent.filter((r) => r.root !== next.root)].slice(0, 8)
+      app.recent = [{ root: next.root, name: next.name }, ...app.recent.filter((r) => r.root !== next.root)].slice(0, 200)
       store('recent', app.recent)
       return next
     })
@@ -299,6 +397,61 @@ async function switchProject(opener: () => Promise<Project>) {
   }
   if (app.auto && app.project?.main) void compile()
 }
+
+export const closeProject = () => switchProject(async () => (await api.closeProject(), null))
+
+function setRecent(list: Recent[]) {
+  app.recent = list
+  store('recent', list)
+}
+
+const nameOf = (root: string) => root.split(/[\\/]/).filter(Boolean).pop() ?? root
+
+/** Các hàm dưới đây chỉ dùng ở trang chủ, khi không mở project nào. */
+export const forgetProject = (root: string) => setRecent(app.recent.filter((r) => r.root !== root))
+
+export async function renameProject(root: string) {
+  const name = await askName('Đổi tên dự án', nameOf(root))
+  if (!name || name === nameOf(root)) return
+  await attempt(async () => {
+    const next = await api.renameProject(root, name)
+    const engine = load<Engine | null>(`engine:${root}`, null)
+    if (engine) store(`engine:${next}`, engine)
+    localStorage.removeItem(`muctex.engine:${root}`)
+    setRecent(app.recent.map((r) => (r.root === root ? { root: next, name: nameOf(next) } : r)))
+  })
+}
+
+export async function duplicateProject(root: string) {
+  await attempt(async () => {
+    const copy = await api.duplicateProject(root)
+    setRecent(app.recent.flatMap((r) => (r.root === root ? [r, { root: copy, name: nameOf(copy) }] : [r])))
+  })
+}
+
+export async function deleteProject(root: string) {
+  if (!(await ask(`Chuyển cả thư mục này vào thùng rác?\n${root}`, { kind: 'warning', okLabel: 'Xoá', cancelLabel: 'Huỷ' }))) return
+  await attempt(async () => {
+    await api.deleteProject(root)
+    forgetProject(root)
+  })
+}
+
+export async function exportZip(root: string) {
+  await attempt(async () => {
+    const dest = await save({ defaultPath: `${nameOf(root)}.zip`, filters: [{ name: 'ZIP', extensions: ['zip'] }] })
+    if (dest) await api.exportZip(root, dest)
+  })
+}
+
+/** Nhập .zip tải từ Overleaf thành project mới rồi mở luôn */
+export async function importZip() {
+  const src = await attempt(() => open({ title: 'Chọn file .zip của dự án', filters: [{ name: 'ZIP', extensions: ['zip'] }] }))
+  const parent = src && (await attempt(() => open({ directory: true, title: 'Chọn thư mục để đặt dự án' })))
+  if (parent) await switchProject(async () => api.openProject(await api.importZip(src, parent)))
+}
+
+export const revealProject = (root: string) => attempt(() => api.revealProject(root))
 
 export const openPath = (path: string) => switchProject(() => api.openProject(path))
 
@@ -406,7 +559,7 @@ export async function exportPdf() {
 
 export async function forward() {
   const tab = app.active
-  if (!tab || !app.pdf) return
+  if (!tab || tab.image || !app.pdf) return
   const line = tab.state.doc.lineAt(tab.state.selection.main.head).number
   await attempt(async () => {
     await running

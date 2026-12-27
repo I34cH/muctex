@@ -32,6 +32,17 @@
     plus: 'M12 5v14M5 12h14',
     minus: 'M5 12h14',
     fit: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4',
+    more: 'M12 5h.01M12 12h.01M12 19h.01',
+    image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
+    home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+    copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+    link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+    download: 'M12 4v11M8 11l4 4 4-4M5 17v3h14v-3',
+    upload: 'M12 16V5M8 9l4-4 4 4M5 17v3h14v-3',
+    archive: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
+    external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+    left: 'M15 6l-6 6 6 6',
+    right: 'M9 6l6 6-6 6',
     check: 'M5 13l4 4L19 7',
   }
   export type IconName = keyof typeof paths

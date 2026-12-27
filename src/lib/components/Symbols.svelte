@@ -1,6 +1,6 @@
 <script lang="ts">
   import { insert } from '../codemirror'
-  import { app, editor } from '../state.svelte'
+  import { editing, editor } from '../state.svelte'
 
   const pairs = (s: string) => s.split(' ').map((p) => p.split(':') as [string, string])
   const GROUPS = [
@@ -17,7 +17,7 @@
   <h3>{title}</h3>
   <div>
     {#each symbols as [char, name] (name)}
-      <button class="icon" aria-label="Chèn \{name}" title="\{name}" disabled={!app.active}
+      <button class="icon" aria-label="Chèn \{name}" title="\{name}" disabled={!editing()}
         onclick={() => editor.view && insert(editor.view, '\\' + name)}>{char}</button>
     {/each}
   </div>

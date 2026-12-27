@@ -3,7 +3,7 @@
   import { ask } from '@tauri-apps/plugin-dialog'
   import { onMount } from 'svelte'
   import Editor from './lib/components/Editor.svelte'
-  import ImageDialog from './lib/components/ImageDialog.svelte'
+  import Menu from './lib/components/Menu.svelte'
   import NameDialog from './lib/components/NameDialog.svelte'
   import NewProjectDialog from './lib/components/NewProjectDialog.svelte'
   import PdfView from './lib/components/PdfView.svelte'
@@ -64,6 +64,14 @@
     }
   }
 
+  // Thả file ngoài cây thư mục: WebView sẽ rời app để mở file, còn khung soạn thảo sẽ chèn nội dung nhị phân
+  function blockDrop(e: DragEvent) {
+    if (!e.dataTransfer?.types.includes('Files') || (e.target as Element).closest?.('[data-drop]')) return
+    e.preventDefault()
+    e.stopPropagation()
+    e.dataTransfer.dropEffect = 'none'
+  }
+
   onMount(() => {
     void checkTex()
     let closing = false
@@ -93,7 +101,7 @@
   })
 </script>
 
-<svelte:window onfocus={syncDisk} onkeydown={shortcuts} onbeforeunload={(e) => app.tabs.some((t) => t.dirty) && e.preventDefault()} />
+<svelte:window onfocus={syncDisk} ondragovercapture={blockDrop} ondropcapture={blockDrop} onkeydown={shortcuts} onbeforeunload={(e) => app.tabs.some((t) => t.dirty) && e.preventDefault()} />
 
 {#snippet separator(side: Side, value: number)}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (separator kéo được là widget) -->
@@ -134,7 +142,7 @@
 
 {#if app.newDialog}<NewProjectDialog />{/if}
 {#if app.prompt}<NameDialog />{/if}
-{#if app.image}<ImageDialog />{/if}
+{#if app.menu}{#key app.menu}<Menu />{/key}{/if}
 
 <style>
   main { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); }

@@ -82,7 +82,7 @@ pub fn create(parent: &str, name: &str, template: &str) -> Result<PathBuf, Strin
     Ok(root)
 }
 
-fn check_name(name: &str) -> Result<(), String> {
+pub fn check_name(name: &str) -> Result<(), String> {
     let bad = |c: char| c.is_control() || r#"/\:*?"<>|"#.contains(c);
     if name.is_empty() || name.starts_with('.') || name.ends_with(['.', ' ']) || name.contains(bad) {
         return Err(format!("Tên không hợp lệ: {name:?}"));
@@ -194,6 +194,20 @@ pub fn import_file(root: &Path, src: &str, dir: &str) -> Result<(), String> {
     std::io::copy(&mut from, &mut to).map(drop).map_err(|e| {
         let _ = fs::remove_file(&dst);
         format!("Không thêm được {name}: {e}")
+    })
+}
+
+/// Ghi file mới từ nội dung kéo thả vào, không ghi đè.
+pub fn write_new(root: &Path, rel: &str, bytes: &[u8]) -> Result<(), String> {
+    check_name(rel.rsplit('/').next().unwrap_or_default())?;
+    let path = resolve(root, rel)?;
+    let mut file = fs::File::create_new(&path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => format!("{rel} đã tồn tại"),
+        _ => format!("Không thêm được {rel}: {e}"),
+    })?;
+    file.write_all(bytes).map_err(|e| {
+        let _ = fs::remove_file(&path);
+        format!("Không thêm được {rel}: {e}")
     })
 }
 
@@ -384,6 +398,10 @@ pub mod tests {
         assert!(import_file(r, src, "hình").unwrap_err().contains("đã tồn tại"));
         assert_eq!(read_bytes(r, "hình/ảnh 1.png").unwrap(), [1, 0, 255]);
         assert!(import_file(r, src, "..").is_err());
+        write_new(r, "hình/kéo thả.png", &[0, 255]).unwrap();
+        assert!(write_new(r, "hình/kéo thả.png", &[1]).unwrap_err().contains("đã tồn tại"));
+        assert_eq!(read_bytes(r, "hình/kéo thả.png").unwrap(), [0, 255]);
+        assert!(write_new(r, "../x.png", &[1]).is_err());
         assert!(import_file(r, outside.0.to_str().unwrap(), "hình").is_err(), "thư mục không phải file");
     }
 

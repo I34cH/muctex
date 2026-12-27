@@ -1,4 +1,5 @@
 mod compile;
+mod library;
 mod log;
 mod project;
 mod synctex;
@@ -9,7 +10,10 @@ use project::{Hit, Node, Project};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use synctex::{PdfPos, SrcPos};
-use tauri::{State, command, ipc::Response};
+use tauri::{
+    State, command,
+    ipc::{InvokeBody, Request, Response},
+};
 
 #[derive(Default)]
 struct App {
@@ -41,6 +45,47 @@ fn create_project(app: State<App>, parent: &str, name: &str, template: &str) -> 
 }
 
 #[command(async)]
+fn close_project(app: State<App>) {
+    app.runner.cancel();
+    *app.root.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+#[command(async)]
+fn project_infos(roots: Vec<String>) -> Vec<library::Info> {
+    roots.iter().map(|r| library::info(r)).collect()
+}
+
+#[command(async)]
+fn rename_project(root: &str, name: &str) -> Result<String> {
+    library::rename(root, name)
+}
+
+#[command(async)]
+fn duplicate_project(root: &str) -> Result<String> {
+    library::duplicate(root)
+}
+
+#[command(async)]
+fn delete_project(root: &str) -> Result<()> {
+    library::delete(root)
+}
+
+#[command(async)]
+fn export_zip(root: &str, dest: &str) -> Result<()> {
+    library::export_zip(root, dest)
+}
+
+#[command(async)]
+fn import_zip(src: &str, parent: &str) -> Result<String> {
+    library::import_zip(src, parent)
+}
+
+#[command(async)]
+fn reveal_project(root: &str) -> Result<()> {
+    library::reveal(Path::new(root))
+}
+
+#[command(async)]
 fn list_tree(app: State<App>) -> Result<Vec<Node>> {
     project::tree(&app.root()?)
 }
@@ -68,6 +113,32 @@ fn create_entry(app: State<App>, path: &str, dir: bool) -> Result<()> {
 #[command(async)]
 fn import_file(app: State<App>, src: &str, dir: &str) -> Result<()> {
     project::import_file(&app.root()?, src, dir)
+}
+
+/// Nội dung file nằm ở thân yêu cầu, đường dẫn ở header (mã hoá phần trăm vì có dấu).
+#[command(async)]
+fn write_new(app: State<App>, request: Request) -> Result<()> {
+    let path = request.headers().get("path").ok_or("Thiếu đường dẫn")?;
+    let path = percent_encoding::percent_decode(path.as_bytes()).decode_utf8().map_err(|e| e.to_string())?;
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("Thiếu nội dung file".into()) };
+    project::write_new(&app.root()?, &path, bytes)
+}
+
+#[command(async)]
+fn duplicate_entry(app: State<App>, path: &str) -> Result<String> {
+    library::duplicate_entry(&app.root()?, path)
+}
+
+#[command(async)]
+fn export_entry(app: State<App>, path: &str, dest: &str) -> Result<()> {
+    std::fs::copy(project::resolve(&app.root()?, path)?, dest)
+        .map(drop)
+        .map_err(|e| format!("Không ghi được {dest}: {e}"))
+}
+
+#[command(async)]
+fn reveal_entry(app: State<App>, path: &str) -> Result<()> {
+    library::reveal(&project::resolve(&app.root()?, path)?)
 }
 
 #[command(async)]
@@ -146,12 +217,24 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_project,
             create_project,
+            close_project,
+            project_infos,
+            rename_project,
+            duplicate_project,
+            delete_project,
+            export_zip,
+            import_zip,
+            reveal_project,
             list_tree,
             read_file,
             read_image,
             write_file,
             create_entry,
             import_file,
+            write_new,
+            duplicate_entry,
+            export_entry,
+            reveal_entry,
             rename_entry,
             delete_entry,
             set_main,
