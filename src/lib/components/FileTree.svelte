@@ -101,8 +101,8 @@
       { label: 'Đổi tên', icon: 'pencil', run: () => rename(node) },
       { label: 'Nhân bản', icon: 'copy', run: () => duplicate(node) },
       { label: 'Sao chép đường dẫn', icon: 'link', run: () => copyText(node.path) },
+      { label: 'Mở trong Explorer', icon: 'external', run: () => revealEntry(node.path) },
     ]
-    items.push({ label: 'Mở trong Explorer', icon: 'external', run: () => revealEntry(node.path) })
     if (!node.dir && /\.tex$/i.test(node.path) && node.path !== app.project?.main)
       items.push({ label: 'Đặt làm file chính', icon: 'star', run: () => setMainFile(node.path) })
     items.push(null, ...newItems(dirOf(node)), null, { label: 'Xoá', icon: 'trash', danger: true, run: () => remove(node) })
@@ -209,7 +209,7 @@
         ondragstart={(e) => { dragging = node.path; e.dataTransfer!.setData(DRAG, node.path); e.dataTransfer!.effectAllowed = 'move' }}
         ondragend={leave}>
         <span class={['chevron', expanded.has(node.path) && 'down']}>{#if node.dir}<Icon name="chevron" />{/if}</span>
-        <Icon name={node.dir ? 'folder' : IMAGE.test(node.path) ? 'image' : 'file'} />
+        <Icon name={node.dir ? 'folder' : IMAGE.test(node.path) ? 'figure' : 'file'} />
         <span class="name">{node.name}</span>
         {#if node.path === app.project?.main}<span class="badge">chính</span>{/if}
         <button class="icon more" tabindex={stop ? 0 : -1} aria-label="Tuỳ chọn cho {node.name}" title="Tuỳ chọn" aria-haspopup="menu"
@@ -220,8 +220,6 @@
 </div>
 
 <style>
-  /* Khung bọc nằm ở Sidebar: kéo nó cao hết bảng để vùng trống nhận được thả và chuột phải */
-  :global(#side-panel > div:has(> .files)) { height: 100%; }
   .files { display: flex; flex-direction: column; min-height: 100%; }
   .head { display: flex; align-items: center; gap: 2px; margin-bottom: 4px; }
   .head strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -15,10 +15,10 @@
 </script>
 
 <div class="bar">
-  {#if image.pages > 1}
+  {#if image.pages}
     <button class="icon" aria-label="Trang trước" title="Trang trước" aria-disabled={image.page <= 1} onclick={() => go(image.page - 1)}><Icon name="left" /></button>
     <span aria-live="polite">Trang {image.page} / {image.pages}</span>
-    <button class="icon" aria-label="Trang sau" title="Trang sau" aria-disabled={image.page >= image.pages} onclick={() => go(image.page + 1)}><Icon name="right" /></button>
+    <button class="icon" aria-label="Trang sau" title="Trang sau" aria-disabled={image.page >= image.pages} onclick={() => go(image.page + 1)}><Icon name="chevron" /></button>
   {:else if size.url === image.url && !broken}
     <span class="muted">{size.text}</span>
   {/if}

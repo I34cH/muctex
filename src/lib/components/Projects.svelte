@@ -126,7 +126,8 @@
                 </td>
                 <td class="actions">
                   {#if r.exists}
-                    {@render action('Nhân bản', 'copy', r.name, () => duplicateProject(r.root))}
+                    <!-- detail: dự án nhỏ nhân bản xong trước lần bấm thứ hai của bấm đúp -->
+                    {@render action('Nhân bản', 'copy', r.name, (e) => e.detail < 2 && duplicateProject(r.root))}
                     {@render action('Chuyển vào thùng rác', 'trash', r.name, () => deleteProject(r.root))}
                     {@render action('Thao tác khác', 'more', r.name, (e) => menu(e, r))}
                   {:else}

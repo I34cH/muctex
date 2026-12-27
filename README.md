@@ -1,3 +1,5 @@
+<img src="public/favicon.svg" width="72" alt="">
+
 # MucTeX
 
 App desktop soạn LaTeX, miễn phí và mã nguồn mở. Gõ bên trái, xem PDF bên phải. Không cần tài khoản, không cần Docker, file nằm trên máy bạn.
@@ -6,7 +8,8 @@ App desktop soạn LaTeX, miễn phí và mã nguồn mở. Gõ bên trái, xem 
 - pdfLaTeX, LaTeX, XeLaTeX, LuaLaTeX. App tự gợi ý theo dòng `% !TEX program = xelatex`, theo `latexmkrc` của Overleaf hoặc theo gói đang dùng.
 - Báo lỗi bằng tiếng Việt, bấm vào là tới đúng dòng.
 - Thiếu gói thì app hỏi rồi cài giúp (cần TinyTeX hoặc TeX Live).
-- Xem ảnh và PDF trong project, thêm file có sẵn bằng một nút.
+- Trang quản lý project: tìm, sắp xếp, đổi tên, nhân bản, nhập `.zip` từ Overleaf, xuất `.zip`.
+- Xem ảnh và PDF trong tab. Kéo thả để chuyển hoặc thêm file.
 - Nhảy hai chiều giữa mã và PDF.
 - Mẫu: trống, báo cáo, đề kiểm tra.
 
@@ -35,7 +38,7 @@ Kiểm tra:
 ```sh
 npm run check
 npm run build          # cargo test cần thư mục dist
-node --test src/lib/visual.test.ts src/lib/latex.test.mjs
+node --test src/lib/visual.test.ts src/lib/latex.test.mjs src/lib/projects.test.mjs
 cd src-tauri && cargo test
 ```
 

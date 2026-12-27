@@ -46,9 +46,17 @@ Kiểm T8 đến T11 và T14: `npm run check` không lỗi và chạy thử trê
 - [x] Nhận ra file chính có BOM ở đầu.
 - [x] Tăng số lần tự chạy lại khi XeLaTeX sập từ 3 lên 6.
 
+## 0.2.0
+
+- [x] Trang quản lý project: tìm, sắp xếp, đổi tên, nhân bản, thùng rác, nhập và xuất .zip.
+- [x] Ảnh và PDF mở thành tab, PDF lật được từng trang.
+- [x] Menu "…" và chuột phải trong cây file và tab.
+- [x] Kéo thả để chuyển file, thêm file từ Explorer.
+- [x] Logo mới.
+
 ## Còn để ngỏ
 
 - [ ] Thử gõ thật bằng Unikey/Telex khi bật tự biên dịch (mới thử bằng giả lập).
 - [ ] Thử hộp thoại Xuất PDF, tài liệu dài trên 100 trang, macOS, Linux, MiKTeX.
 - [ ] Công thức dùng lệnh tự định nghĩa hiện chữ đỏ ở chế độ Visual.
-- [ ] Xem trước ảnh EPS và TIFF; kéo thả file vào app; mở thẳng file .zip tải từ Overleaf.
+- [ ] Xem trước ảnh EPS và TIFF; dán ảnh từ bộ nhớ tạm; kéo cả thư mục từ Explorer vào.

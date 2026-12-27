@@ -307,7 +307,9 @@ export async function importFiles(dir: string) {
 }
 
 export const askName = (title: string, value = '') =>
-  new Promise<string | null>((done) => (app.prompt = { title, value, done }))
+  new Promise<string | null>((done) => {
+    app.prompt = { title, value, done }
+  })
 
 export async function createEntry(path: string, dir: boolean) {
   const g = generation
@@ -318,7 +320,8 @@ export async function createEntry(path: string, dir: boolean) {
   }))
   if (!done) return
   await refreshTree()
-  if (!dir && !BINARY.test(path)) await openFile(path)
+  // Dòng 1: đưa luôn con trỏ vào khung soạn thảo
+  if (!dir && !BINARY.test(path)) await openFile(path, 1)
 }
 
 export async function renameEntry(from: string, to: string) {

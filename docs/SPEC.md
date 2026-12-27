@@ -35,6 +35,7 @@ Mọi `path` là đường dẫn tương đối với project, dùng dấu `/`. 
 ```ts
 type Project    = { root: string; name: string; main: string | null; engine: Engine | null }; // engine: gợi ý
 type Node       = { path: string; name: string; dir: boolean; children: Node[] };
+type ProjectInfo = { root: string; name: string; exists: boolean; modified: number | null; main: string | null };
 type Diagnostic = { level: "error" | "warning"; message: string; file: string | null; line: number | null };
 type CompileResult = { ok: boolean; cancelled: boolean; ms: number; hasPdf: boolean; stale: boolean; // stale: PDF đang có là của lần biên dịch trước
                        diagnostics: Diagnostic[]; missing: string[]; log: string };
@@ -46,11 +47,22 @@ type Engine     = "pdflatex" | "latex" | "xelatex" | "lualatex";
 
 open_project(path): Project                       // đường dẫn tuyệt đối
 create_project(parent, name, template): Project   // template: "blank" | "report" | "exam"
+close_project(): void
+project_infos(roots): ProjectInfo[]               // thư mục đã mất thì exists = false
+rename_project(root, name): string                // đổi tên thư mục, trả về đường dẫn mới
+duplicate_project(root): string                   // bỏ .git và kết quả biên dịch
+delete_project(root): void                        // vào thùng rác
+export_zip(root, dest): void
+import_zip(src, parent): string                   // đường dẫn project mới
+reveal_project(root): void
 list_tree(): Node[]
 read_file(path): string
 read_image(path): ArrayBuffer
 write_file(path, content): void
 create_entry(path, dir): void
+write_new(thân: nội dung, header path): void      // file kéo thả vào, không ghi đè
+duplicate_entry(path): string                     // đường dẫn mới, dạng a-2.tex
+reveal_entry(path): void                          // mở Explorer và chọn sẵn
 import_file(src, dir): void                       // chép file ngoài vào project, không ghi đè
 rename_entry(from, to): void
 delete_entry(path): void                          // vào thùng rác
@@ -69,6 +81,8 @@ synctex_inverse(page, x, y): SrcPos | null
 ## Quy tắc backend
 
 - **Đường dẫn:** từ chối đường dẫn tuyệt đối, `..`, và symlink trỏ ra ngoài project.
+- **Thao tác cả project:** từ chối ổ đĩa, thư mục người dùng và thư mục chứa nó. Không bao giờ ghi đè: trùng tên thì báo lỗi hoặc thêm `-2`.
+- **Nhập .zip:** chặn đường dẫn ra ngoài, bỏ symlink và `.muctex`, giới hạn 2 GB sau khi bung, lỗi thì xoá thư mục dở. Bỏ lớp thư mục bọc ngoài nếu có.
 - **Ghi file:** ghi ra file tạm cùng thư mục rồi đổi tên, để mất điện không làm hỏng file cũ.
 - **Biên dịch:** `latexmk -norc -cd- -interaction=nonstopmode -file-line-error -synctex=1 -no-shell-escape`, chạy tại gốc project, kết quả vào `.muctex/build`. `-norc` là bắt buộc vì `.latexmkrc` là mã Perl, project lạ có thể chạy lệnh qua nó.
 - Tạo sẵn trong thư mục build các thư mục con giống project, nếu không `\include{chuong/1}` sẽ lỗi.

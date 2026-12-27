@@ -111,7 +111,7 @@
     <div class={['tab', app.active === tab && 'active']} role="presentation" oncontextmenu={(e) => tabMenu(e, tab)}>
       <button role="tab" aria-selected={app.active === tab} tabindex={app.active === tab ? 0 : -1} title={tab.path}
         onclick={() => (app.active = tab)} onauxclick={(e) => e.button === 1 && closeTab(tab)}>
-        <Icon name={IMAGE.test(tab.path) ? 'image' : 'file'} />{tab.path.split('/').pop()}{#if tab.dirty}<span role="img" aria-label="chưa lưu"> •</span>{/if}
+        <Icon name={IMAGE.test(tab.path) ? 'figure' : 'file'} />{tab.path.split('/').pop()}{#if tab.dirty}<span role="img" aria-label="chưa lưu"> •</span>{/if}
       </button>
       <button class="icon" aria-label="Đóng {tab.path}" title="Đóng {tab.path}" onclick={() => closeTab(tab)}><Icon name="close" /></button>
     </div>

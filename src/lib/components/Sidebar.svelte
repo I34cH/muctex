@@ -36,4 +36,6 @@
   .tabs { display: flex; justify-content: space-around; padding: 6px; border-bottom: 1px solid var(--border); }
   .tabs [aria-selected='true'] { background: var(--accent-soft); color: var(--accent-text); }
   .body { flex: 1; overflow: auto; padding: 8px; }
+  /* Cao hết bảng để vùng trống dưới cây file nhận được thả và chuột phải */
+  .body > div { height: 100%; }
 </style>

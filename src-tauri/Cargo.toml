@@ -1,6 +1,6 @@
 [package]
 name = "muctex"
-version = "0.1.2"
+version = "0.2.0"
 description = "App desktop soạn LaTeX miễn phí, mã nguồn mở"
 license = "MIT"
 edition = "2024"

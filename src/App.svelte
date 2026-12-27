@@ -57,7 +57,10 @@
     if (key === 'f5' || (mod && key === 'r')) e.preventDefault()
     else if (mod && !e.altKey && key === 's') {
       e.preventDefault()
-      if (app.project) void compile()
+      if (!app.project) return
+      // Đang biên dịch dở thì compile() phải đợi, còn lưu thì không
+      void saveAll()
+      void compile()
     } else if (mod && e.altKey && e.code === 'KeyJ') {
       e.preventDefault()
       void forward()
